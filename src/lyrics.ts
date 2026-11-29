@@ -4,6 +4,8 @@ import { customFontName, loadLyricFont, lyricFontCSS, setStageFontCSS } from './
 import { backgroundGradient } from './background-gradient';
 import { type LyricLine } from '@applemusic-like-lyrics/core';
 import { KaraokePlayer } from './karaoke-player';
+import { FlatMotion } from './flat-motion';
+import { dilationMarkup, setDilation } from './outline-filter';
 import { isSinging } from './lyric-window';
 import { LYRIC_FADE_MS, lyricFadeOpacity } from './lyric-motion';
 import { parseTTML } from '@applemusic-like-lyrics/ttml';
@@ -14,10 +16,9 @@ const LINE_FADE_MS = LYRIC_FADE_MS;
 // vocal leaves, so tuning the exit fade must not shorten it.
 const INTRO_FADE_MS = 250;
 
-// Chromium rounds a fractional feMorphology radius but WebKit truncates it,
-// halving or dropping thin outlines. Round for WebKit so both draw the same.
-function dilationRadius(radius: number): number {
-  return navigator.vendor === 'Apple Computer, Inc.' ? Math.round(radius) : radius;
+// Every iOS browser is WebKit too, and reports the same vendor.
+function isWebKit(): boolean {
+  return navigator.vendor === 'Apple Computer, Inc.';
 }
 
 export function parseLyrics(text: string): LyricLine[] {
@@ -70,6 +71,7 @@ export function parseLyrics(text: string): LyricLine[] {
 
 export class Lyrics {
   player = new KaraokePlayer();
+  private flatMotion = isWebKit() ? new FlatMotion(this.player.getElement()) : undefined;
   settings: SettingsSnapshot;
   private previous = -1;
   private fontText = '';
@@ -80,13 +82,13 @@ export class Lyrics {
   private lineEnds = new WeakMap<object, number>();
   private fadePositions = new WeakMap<object, number>();
   private outlineId = `lyric-outline-${randomUUID()}`;
-  private outlineDilate: SVGFEMorphologyElement;
+  private outlineFilter: SVGFilterElement;
   private outlineFlood: SVGFEFloodElement;
   private outlineSVG: SVGSVGElement;
   private resizeObserver: ResizeObserver;
   private outlineFrame = 0;
   private duetOutlineId = `${this.outlineId}-duet`;
-  private duetOutlineDilate: SVGFEMorphologyElement;
+  private duetOutlineFilter: SVGFilterElement;
   private duetOutlineFlood: SVGFEFloodElement;
   constructor(
     private stage: HTMLElement,
@@ -102,13 +104,13 @@ export class Lyrics {
     svg.setAttribute('height', '0');
     svg.style.position = 'absolute';
     svg.setAttribute('aria-hidden', 'true');
-    svg.innerHTML = `<defs><filter id="${this.outlineId}" x="-20%" y="-50%" width="140%" height="200%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="0" result="expanded"/><feFlood result="color"/><feComposite in="color" in2="expanded" operator="in" result="outline"/><feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
-    this.outlineDilate = svg.querySelector('feMorphology')!;
+    svg.innerHTML = `<defs><filter id="${this.outlineId}" x="-20%" y="-50%" width="140%" height="200%" color-interpolation-filters="sRGB">${dilationMarkup(this.outlineScale(), isWebKit())}<feFlood result="color"/><feComposite in="color" in2="expanded" operator="in" result="outline"/><feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    this.outlineFilter = svg.querySelector('filter')!;
     this.outlineFlood = svg.querySelector('feFlood')!;
-    const duetFilter = svg.querySelector('filter')!.cloneNode(true) as SVGFilterElement;
+    const duetFilter = this.outlineFilter.cloneNode(true) as SVGFilterElement;
     duetFilter.id = this.duetOutlineId;
     svg.querySelector('defs')!.append(duetFilter);
-    this.duetOutlineDilate = duetFilter.querySelector('feMorphology')!;
+    this.duetOutlineFilter = duetFilter;
     this.duetOutlineFlood = duetFilter.querySelector('feFlood')!;
     stage.append(svg);
     this.outlineSVG = svg;
@@ -193,6 +195,11 @@ export class Lyrics {
     if (layoutChanged) void this.player.calcLayout(true, true);
     this.configured = true;
   }
+  /** Pixels per CSS pixel of what the stage is drawn to. */
+  private outlineScale(): number {
+    // Export snapshots are drawn at the video's own size.
+    return this.stage.classList.contains('export-stage') ? 1 : devicePixelRatio;
+  }
   private updateIntro() {
     // Gate only the offset lead-in, not the gap before the first sung line.
     // Keep the unclamped time so a delayed timeline can remain hidden.
@@ -208,23 +215,26 @@ export class Lyrics {
     // before their springs carry them across its lower edge.
     this.player.setOverscanPx(Math.max(300, this.stage.clientHeight * 2));
     // CSS text stroke straddles a glyph edge. Dilation grows outward only.
-    const radius = dilationRadius(
+    const radius =
       (((this.stage.clientHeight * this.settings.fontSize) / 100) * this.settings.outlineWidth) /
-        200,
-    );
-    this.outlineDilate.setAttribute('radius', String(radius));
+      200;
+    const outlined = setDilation(this.outlineFilter, radius, this.outlineScale(), isWebKit());
     this.outlineFlood.setAttribute('flood-color', this.settings.outlineColor);
     this.player
       .getElement()
-      .style.setProperty('--lyric-outline-filter', radius > 0 ? `url(#${this.outlineId})` : 'none');
-    const duetRadius = dilationRadius(
+      .style.setProperty('--lyric-outline-filter', outlined ? `url(#${this.outlineId})` : 'none');
+    const duetRadius =
       (((this.stage.clientHeight * this.settings.fontSize) / 100) *
         (this.settings.useDuetColors
           ? this.settings.duetOutlineWidth
           : this.settings.outlineWidth)) /
-        200,
+      200;
+    const duetOutlined = setDilation(
+      this.duetOutlineFilter,
+      duetRadius,
+      this.outlineScale(),
+      isWebKit(),
     );
-    this.duetOutlineDilate.setAttribute('radius', String(duetRadius));
     this.duetOutlineFlood.setAttribute(
       'flood-color',
       this.settings.useDuetColors ? this.settings.duetOutlineColor : this.settings.outlineColor,
@@ -233,7 +243,7 @@ export class Lyrics {
       .getElement()
       .style.setProperty(
         '--duet-outline-filter',
-        duetRadius > 0 ? `url(#${this.duetOutlineId})` : 'none',
+        duetOutlined ? `url(#${this.duetOutlineId})` : 'none',
       );
   }
   async refreshFont() {
@@ -256,6 +266,7 @@ export class Lyrics {
     this.fontText = '';
     this.previous = -1;
     this.player.intervals = [];
+    this.flatMotion?.clear();
     this.player.setLyricLines([]);
     this.player.update(0);
   }
@@ -276,6 +287,7 @@ export class Lyrics {
     // next call makes AMLL enter an already-playing first line after layout,
     // which briefly disturbs its scale animation.
     const initialTime = Math.max(0, -this.settings.offset);
+    this.flatMotion?.clear();
     this.player.setLyricLines(lines, initialTime);
     // AMLL may extend a line to match background vocals or transitions. Hide
     // at its own final sung word, falling back to line timing for empty lines.
@@ -393,6 +405,7 @@ export class Lyrics {
     });
     for (const animation of this.player.getElement().getAnimations({ subtree: true }))
       animation.pause();
+    this.flatMotion?.update();
     this.previous = time;
   }
 }

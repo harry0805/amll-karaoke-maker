@@ -26,7 +26,9 @@ Safari 26 or later, recent Chromium-based browsers, and Firefox are supported. W
 WebKit differs from Chromium in ways that matter to rendering, so check lyric or export changes there too:
 
 - An SVG filter region that starts inside its element shifts what it draws.
-- A fractional `feMorphology` radius is truncated instead of rounded.
+- A fractional `feMorphology` radius is truncated instead of rounded. `src/outline-filter.ts` adds the rest back.
+- An SVG filter is dropped from an element with any GPU-composited descendant, which removes the lyric outline. Transform animations and `will-change: transform` composite. `src/flat-motion.ts` moves words without them. Only real Safari shows this: Playwright WebKit and snapshots draw the outline anyway, so compare screen captures.
+- iOS shows no picture until playback starts unless the video address has a start time.
 - The H.264 encoder writes limited-range samples but reports full range. `src/encoder-color.ts` detects this, and the local Mediabunny patch lets the export correct the labels.
 - Decoded BT.601 frames are tagged BT.709.
 - MKV does not play in the video element, so the preview uses an MP4 copy.

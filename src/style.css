@@ -68,6 +68,18 @@
   display: none !important;
 }
 
+/* Safari ignores padding on its native dropdown and draws a much smaller one
+   than other browsers. Only WebKit supports hanging-punctuation. */
+@supports (hanging-punctuation: first) {
+  select {
+    -webkit-appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23eee' stroke-width='1.8'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+}
+
 /* iOS Safari zooms the page when a focused field has text under 16px, and stays
    zoomed. Unlayered so it wins over the utility sizes; other browsers skip it. */
 @supports (-webkit-touch-callout: none) {

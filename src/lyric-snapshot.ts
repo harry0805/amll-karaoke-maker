@@ -77,7 +77,7 @@ export async function snapshotLyrics(
       skipFonts: true,
       fontEmbedCSS: getStageFontCSS(stage),
       pixelRatio: 1,
-      filter: (node) => !excluded.has(node),
+      filter: (node) => !excluded.has(node) && !node.classList?.contains('karaoke-stand-ins'),
       includeStyleProperties: fullTree ? undefined : snapshotStyles,
     });
   } finally {

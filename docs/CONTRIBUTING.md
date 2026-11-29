@@ -21,7 +21,15 @@ bun run dev
 
 Open [localhost:3000](http://127.0.0.1:3000). To choose another port, use `PORT=3210 bun run dev`.
 
-Use a recent Chromium-based browser, such as Chrome or Edge, or Firefox for development and testing. Safari and other browsers that do not use Chromium or Firefox's Gecko engine are not supported. WebKit-based versions of Chrome and Firefox are also unsupported. The editor shows a browser warning, but lets users continue. Export still requires compatible browser APIs and codecs.
+Safari 26 or later, recent Chromium-based browsers, and Firefox are supported. WebKit, including every iOS browser, is checked for the features rendering needs rather than for a version number. Other browsers see a warning but can continue. Export still requires compatible browser APIs and codecs.
+
+WebKit differs from Chromium in ways that matter to rendering, so check lyric or export changes there too:
+
+- An SVG filter region that starts inside its element shifts what it draws.
+- A fractional `feMorphology` radius is truncated instead of rounded.
+- The H.264 encoder writes limited-range samples but reports full range. `src/encoder-color.ts` detects this, and the local Mediabunny patch lets the export correct the labels.
+- Decoded BT.601 frames are tagged BT.709.
+- MKV does not play in the video element, so the preview uses an MP4 copy.
 
 The app runs entirely in the browser. Svelte manages the UI, AMLL renders the lyrics, and Mediabunny handles media decoding and encoding through browser APIs. Vite serves the app during development. There is no video processing server to set up.
 
@@ -44,6 +52,7 @@ Keep the linked lrc.red credit in the search dialog and alongside imported lyric
 | Settings and presets         | `src/settings.ts`, `src/settings-storage.ts`, `src/preset-storage.ts`                      |
 | Lyrics and frame snapshots   | `src/lyrics.ts`, `src/lyric-snapshot.ts`, `src/snapshot-styles.ts`                         |
 | Video export and saved files | `src/browser-export.ts`, `src/export-storage.ts`, `src/export-compatibility.ts`            |
+| Export color                 | `src/rec709-frame.ts`, `src/rec709-gpu.ts`, `src/encoder-color.ts`                         |
 | Font loading and storage     | `src/font-catalog.ts`, `src/font-runtime.ts`, `src/font-storage.ts`, `src/device-fonts.ts` |
 | Styling                      | `src/style.css`, `src/renderer.css`                                                        |
 | Development and build        | `vite.config.ts`, `scripts/build.ts`                                                       |

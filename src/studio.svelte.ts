@@ -11,6 +11,7 @@ import {
 } from './settings';
 import { Lyrics } from './lyrics';
 import { checkExportCompatibility } from './export-compatibility';
+import { remuxForPlayback } from './preview-remux';
 import { exportVideo } from './browser-export';
 import {
   initializeCustomFont,
@@ -93,6 +94,7 @@ export class StudioState {
   private video?: HTMLVideoElement;
   private canvas?: HTMLCanvasElement;
   private objectURL = '';
+  private remuxed = new WeakSet<File>();
   private fontRequest = 0;
   private lyricGeneration = 0;
   private compatibility: Promise<void> = Promise.resolve();
@@ -251,6 +253,23 @@ export class StudioState {
     this.objectURL = URL.createObjectURL(file);
     this.video.src = this.objectURL;
     this.session.errors.source = '';
+  }
+
+  /**
+   * Called when the video element rejects the file. Returns true while a playable
+   * copy is being made or once it has replaced the source.
+   */
+  async remuxForPreview(): Promise<boolean> {
+    const file = this.session.videoFile;
+    if (!file || !this.video || this.remuxed.has(file)) return false;
+    this.remuxed.add(file);
+    const playable = await remuxForPlayback(file);
+    if (file !== this.session.videoFile || this.disposed) return true;
+    if (!playable) return false;
+    URL.revokeObjectURL(this.objectURL);
+    this.objectURL = URL.createObjectURL(playable);
+    this.video.src = this.objectURL;
+    return true;
   }
 
   async canLeaveSource() {

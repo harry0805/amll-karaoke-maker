@@ -5,12 +5,28 @@ export function getIOSWebKitBrowser(userAgent: string): string | undefined {
   if (/\bFxiOS\//.test(userAgent)) return 'Firefox';
 }
 
-// iOS browser brands can use WebKit, so CriOS and FxiOS do not count as
-// Chromium or Gecko. Unknown engines receive the warning as well.
-export function isSupportedBrowser(userAgent: string): boolean {
-  if (/\b(?:iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS)\b/i.test(userAgent)) return false;
+// What rendering needs and older WebKit lacks. Safari and iOS 26 have all of it.
+export function hasRenderingFeatures(): boolean {
   return (
-    /\b(?:Chrome|Chromium)\/\d+/.test(userAgent) ||
-    (/\bGecko\/\d+/.test(userAgent) && /\bFirefox\/\d+/.test(userAgent))
+    typeof VideoEncoder !== 'undefined' &&
+    typeof VideoDecoder !== 'undefined' &&
+    typeof FileSystemFileHandle !== 'undefined' &&
+    'createWritable' in FileSystemFileHandle.prototype &&
+    !!navigator.locks &&
+    'popover' in HTMLElement.prototype
   );
+}
+
+// iOS browser brands use WebKit, so CriOS and FxiOS do not count as Chromium or
+// Gecko. WebKit is judged by its features, because version numbers in its user
+// agents differ between apps. Unknown engines receive the warning.
+export function isSupportedBrowser(userAgent: string, webKitReady: () => boolean): boolean {
+  const ios = /\b(?:iPhone|iPad|iPod|CriOS|FxiOS|EdgiOS)\b/i.test(userAgent);
+  if (!ios) {
+    if (/\b(?:Chrome|Chromium)\/\d+/.test(userAgent)) return true;
+    if (/\bGecko\/\d+/.test(userAgent) && /\bFirefox\/\d+/.test(userAgent)) return true;
+  }
+  const webKit =
+    /\bAppleWebKit\//.test(userAgent) && (ios || /\bVersion\/\d+.*\bSafari\//.test(userAgent));
+  return webKit && webKitReady();
 }

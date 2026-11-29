@@ -17,7 +17,7 @@
 
 ## 制作第一个视频
 
-请在电脑上使用较新版本的 Chrome、Edge 或 Firefox。暂不支持 Safari，以及 iPhone、iPad 上的大多数浏览器。
+请使用 Safari 26 或更高版本，或较新版本的 Chrome、Edge 或 Firefox。在 iPhone 和 iPad 上，系统为 iOS 或 iPadOS 26 或更高版本时，任何浏览器都可以使用。无痕浏览窗口可能无法保存导出视频。
 
 1. [打开应用](https://karaoke.hproject.xyz)，选择视频。
 2. 在「歌词」中点击 **搜索歌词**，找到歌曲后点击 **使用 TTML**；也可以点击 **上传歌词** 使用自己的文件。

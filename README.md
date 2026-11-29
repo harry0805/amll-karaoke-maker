@@ -17,7 +17,7 @@ Add Apple Music-style lyrics to your own music videos. Pick a video, search for 
 
 ## Make your first video
 
-You'll need a recent Chrome, Edge, or Firefox on a computer. Safari and most browsers on iPhone and iPad aren't supported yet.
+You'll need Safari 26 or later, or a recent Chrome, Edge, or Firefox. On iPhone and iPad, any browser works on iOS or iPadOS 26 or later. Private windows may not be able to save renders.
 
 1. [Open the app](https://karaoke.hproject.xyz) and choose your video.
 2. Under **Lyrics**, choose **Search lyrics**, find your song, and choose **Use TTML**. Or choose **Upload lyrics** to use your own file.

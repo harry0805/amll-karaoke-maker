@@ -37,7 +37,9 @@ export async function storeCustomFont(file: File | null): Promise<void> {
       transaction.oncomplete = () => resolve();
       transaction.onabort = () =>
         reject(transaction.error ?? new LocalizedError('fontStorage.couldNotSaveTheCustomFont'));
-      transaction.onerror = () => reject(transaction.error);
+      // The transaction has no error of its own yet when a private window refuses the file.
+      transaction.onerror = () =>
+        reject(transaction.error ?? new LocalizedError('fontStorage.couldNotSaveTheCustomFont'));
     });
   } finally {
     db.close();

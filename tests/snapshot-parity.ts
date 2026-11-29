@@ -22,7 +22,7 @@ try {
     for (const config of [
       defaults,
       { ...defaults, fontSize: 8, height: 20, lineSpacing: 0.75, outlineWidth: 12, bottom: 20 },
-      { ...defaults, font: 'serif', height: 50, lineSpacing: 2, horizontalMargin: 30 },
+      { ...defaults, font: 'serif', height: 50, lineSpacing: 1.5, horizontalMargin: 30 },
     ] as const) {
       settings = { ...config };
       await page.goto(`${origin}/render?job=parity`);

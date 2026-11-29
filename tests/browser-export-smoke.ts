@@ -58,7 +58,10 @@ try {
   assert.equal(await page.evaluate(() => window.rendererError), undefined);
   const apiRequests: string[] = [];
   await page.route('**/*', (route) => {
-    apiRequests.push(route.request().url());
+    const url = route.request().url();
+    // WebKit routes in-memory media too, such as the encoder color check.
+    if (url.startsWith('blob:')) return route.continue();
+    apiRequests.push(url);
     return route.abort();
   });
   const sourceBytes = Array.from(new Uint8Array(await Bun.file(source).arrayBuffer()));

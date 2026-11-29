@@ -48,3 +48,19 @@ test('adds video signal information without losing the existing VUI constraints'
     maxDecFrameBuffering: before.maxDecFrameBuffering,
   });
 });
+
+test('replaces existing video signal information when correcting an encoder', () => {
+  const sps = (config: Uint8Array) =>
+    parseAvcSps(deserializeAvcDecoderConfigurationRecord(config)!.sequenceParameterSets[0]!)!;
+  const limited = { ...encoderColor, transfer: 'bt709', fullRange: false } as const;
+  const corrected = addMissingAvcColorInfo(tagged, limited, true);
+  expect(sps(tagged)).toMatchObject({ fullRangeFlag: 1, transferCharacteristics: 13 });
+  expect(sps(corrected)).toMatchObject({
+    fullRangeFlag: 0,
+    colourPrimaries: 1,
+    transferCharacteristics: 1,
+    matrixCoefficients: 1,
+  });
+  // Everything around the replaced block survives.
+  expect(addMissingAvcColorInfo(corrected, encoderColor, true)).toEqual(tagged);
+});

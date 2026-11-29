@@ -153,8 +153,8 @@
           onpause={() => (paused = true)}
           onended={() => (paused = true)}
           onseeked={() => studio.requestSeekFrame()}
-          onerror={() => {
-            if (!studio.session.videoFile) return;
+          onerror={async () => {
+            if (!studio.session.videoFile || (await studio.remuxForPreview())) return;
             studio.session.loaded = false;
             studio.session.videoError = true;
             studio.session.errors.source = message('preview.unsupportedCodec');

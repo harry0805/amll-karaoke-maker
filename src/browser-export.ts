@@ -18,6 +18,7 @@ import type { SettingsSnapshot } from './settings';
 import { writeStoredExport, type StoredExport } from './export-storage';
 import { isLimitedRec709, packRec709Frame } from './rec709-frame';
 import { createRec709Packer } from './rec709-gpu';
+import { drawVideoSample, encoderMislabelsRange } from './encoder-color';
 
 export interface ExportProgress {
   frames: number;
@@ -88,7 +89,12 @@ async function renderToFile(
       throw new LocalizedError('browserExport.thisBrowserCannotDecodeTheSourceVideo');
     const width = Math.ceil((await track.getDisplayWidth()) / 2) * 2;
     const height = Math.ceil((await track.getDisplayHeight()) / 2) * 2;
-    const preserveRec709 = isLimitedRec709(await track.getColorSpace());
+    const sourceColor = await track.getColorSpace();
+    const preserveRec709 = isLimitedRec709(sourceColor);
+    // WebKit may also pick a BT.601 matrix for small canvases while labelling it
+    // BT.709, so give it the same ready-made Rec.709 samples for every source.
+    const mislabelsRange = await encoderMislabelsRange();
+    const packSamples = preserveRec709 || mislabelsRange;
     const duration = await input.computeDuration();
     const audioTrack = await input.getPrimaryAudioTrack();
     const copyAudio = audioTrack && (await audioTrack.getCodec()) === 'aac';
@@ -129,10 +135,10 @@ async function renderToFile(
     canvas = document.createElement('canvas');
     canvas.width = preview.width = width;
     canvas.height = preview.height = height;
-    if (preserveRec709) rec709Packer = createRec709Packer(width, height);
+    if (packSamples) rec709Packer = createRec709Packer(width, height);
     const context = canvas.getContext('2d', {
       alpha: false,
-      willReadFrequently: preserveRec709 && !rec709Packer,
+      willReadFrequently: packSamples && !rec709Packer,
     })!;
     const previewContext = preview.getContext('2d', { alpha: false })!;
     let previous = 0;
@@ -151,6 +157,13 @@ async function renderToFile(
         height,
         fit: 'fill',
         allowRotationMetadata: false,
+        correctColorSpace: mislabelsRange
+          ? (reported) => ({
+              ...reported,
+              transfer: preserveRec709 ? 'bt709' : reported.transfer,
+              fullRange: false,
+            })
+          : undefined,
         // Omit frameRate to retain each original sample's timing, including VFR.
         async process(sample) {
           signal.throwIfAborted();
@@ -162,7 +175,7 @@ async function renderToFile(
           );
           const overlay = await snapshotLyrics(stage);
           signal.throwIfAborted();
-          sample.draw(context, 0, 0, width, height);
+          await drawVideoSample(sample, context, width, height, sourceColor.matrix);
           context.drawImage(overlay, 0, 0);
           previewContext.drawImage(canvas!, 0, 0);
           previous = sample.timestamp;
@@ -175,7 +188,7 @@ async function renderToFile(
           });
           // Encoding the RGB canvas directly lets WebCodecs choose full-range sRGB.
           // Give it actual limited-range samples when the source uses limited Rec.709.
-          if (!preserveRec709) return canvas!;
+          if (!packSamples) return canvas!;
           if (rec709Packer) {
             const packed = rec709Packer.pack(canvas!, sample.timestamp, sample.duration);
             if (packed) return packed;

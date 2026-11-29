@@ -1,5 +1,6 @@
 import { message, type DisplayMessage } from './messages';
 import { ALL_FORMATS, BlobSource, Input, canEncodeVideo } from 'mediabunny';
+import { canStoreRenders } from './export-storage';
 
 // Inspect codecs and browser capabilities without decoding the full movie or
 // creating an output file. Rendering still validates the actual conversion.
@@ -12,6 +13,7 @@ export async function checkExportCompatibility(file: Blob): Promise<DisplayMessa
   ) {
     warnings.push(message('compatibility.webCodecs'));
   }
+  if (!(await canStoreRenders())) warnings.push(message('compatibility.storage'));
   const input = new Input({
     source: new BlobSource(file, { maxCacheSize: 8 * 1024 ** 2 }),
     formats: ALL_FORMATS,

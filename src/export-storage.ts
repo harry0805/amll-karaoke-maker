@@ -16,7 +16,24 @@ async function directory(create = true) {
   if (!navigator.storage?.getDirectory || !navigator.locks) {
     throw new LocalizedError('exportStorage.savingRendersNeedsOPFSAndWebLocks');
   }
-  return (await navigator.storage.getDirectory()).getDirectoryHandle(DIRECTORY, { create });
+  let root: FileSystemDirectoryHandle;
+  try {
+    root = await navigator.storage.getDirectory();
+  } catch (error) {
+    // WebKit private browsing rejects storage access altogether.
+    throw new LocalizedError('exportStorage.unavailable', undefined, { cause: error });
+  }
+  return root.getDirectoryHandle(DIRECTORY, { create });
+}
+
+/** Check before editing starts: private windows and older WebKit cannot save. */
+export async function canStoreRenders(): Promise<boolean> {
+  try {
+    await directory();
+    return typeof FileSystemFileHandle.prototype.createWritable === 'function';
+  } catch {
+    return false;
+  }
 }
 async function removeFiles(dir: FileSystemDirectoryHandle, id: string) {
   for (const suffix of ['.json', '.mp4']) {

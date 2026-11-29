@@ -15,10 +15,10 @@
   import PresetManager from './components/PresetManager.svelte';
   import ExportPanel from './components/ExportPanel.svelte';
   import Icon from './components/Icon.svelte';
-  import { getIOSWebKitBrowser, isSupportedBrowser } from './browser-support';
+  import { getIOSWebKitBrowser, hasRenderingFeatures, isSupportedBrowser } from './browser-support';
 
   const studio = new StudioState();
-  const unsupportedBrowser = !isSupportedBrowser(navigator.userAgent);
+  const unsupportedBrowser = !isSupportedBrowser(navigator.userAgent, hasRenderingFeatures);
   const iosWebKitBrowser = getIOSWebKitBrowser(navigator.userAgent);
   let browserSupportDialog: HTMLDialogElement;
   onMount(() => {

@@ -14,6 +14,12 @@ const LINE_FADE_MS = LYRIC_FADE_MS;
 // vocal leaves, so tuning the exit fade must not shorten it.
 const INTRO_FADE_MS = 250;
 
+// Chromium rounds a fractional feMorphology radius but WebKit truncates it,
+// halving or dropping thin outlines. Round for WebKit so both draw the same.
+function dilationRadius(radius: number): number {
+  return navigator.vendor === 'Apple Computer, Inc.' ? Math.round(radius) : radius;
+}
+
 export function parseLyrics(text: string): LyricLine[] {
   const xml = new DOMParser().parseFromString(text, 'application/xml');
   if (xml.querySelector('parsererror') || xml.documentElement.localName !== 'tt')
@@ -202,20 +208,22 @@ export class Lyrics {
     // before their springs carry them across its lower edge.
     this.player.setOverscanPx(Math.max(300, this.stage.clientHeight * 2));
     // CSS text stroke straddles a glyph edge. Dilation grows outward only.
-    const radius =
+    const radius = dilationRadius(
       (((this.stage.clientHeight * this.settings.fontSize) / 100) * this.settings.outlineWidth) /
-      200;
+        200,
+    );
     this.outlineDilate.setAttribute('radius', String(radius));
     this.outlineFlood.setAttribute('flood-color', this.settings.outlineColor);
     this.player
       .getElement()
       .style.setProperty('--lyric-outline-filter', radius > 0 ? `url(#${this.outlineId})` : 'none');
-    const duetRadius =
+    const duetRadius = dilationRadius(
       (((this.stage.clientHeight * this.settings.fontSize) / 100) *
         (this.settings.useDuetColors
           ? this.settings.duetOutlineWidth
           : this.settings.outlineWidth)) /
-      200;
+        200,
+    );
     this.duetOutlineDilate.setAttribute('radius', String(duetRadius));
     this.duetOutlineFlood.setAttribute(
       'flood-color',

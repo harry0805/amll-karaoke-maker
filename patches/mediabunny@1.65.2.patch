@@ -1,5 +1,5 @@
 diff --git a/dist/modules/src/codec-data.d.ts b/dist/modules/src/codec-data.d.ts
-index b6d4a0f..9e82157 100644
+index b6d4a0f57325d317e9e21968f084610aa8a5036f..bf47c15b5570aff8ef611ed0a151114fffb9b91a 100644
 --- a/dist/modules/src/codec-data.d.ts
 +++ b/dist/modules/src/codec-data.d.ts
 @@ -85,6 +85,8 @@ export type AvcSpsInfo = {
@@ -15,12 +15,12 @@ index b6d4a0f..9e82157 100644
   * See https://github.com/Vanilagy/mediabunny/issues/488
   */
  export declare const addAvcBitstreamRestriction: (sps: AvcSpsInfo) => Uint8Array<ArrayBuffer>;
-+export declare const addMissingAvcColorInfo: (description: Uint8Array, colorSpace: VideoColorSpaceInit | undefined) => Uint8Array;
++export declare const addMissingAvcColorInfo: (description: Uint8Array, colorSpace: VideoColorSpaceInit | undefined, correctRange?: boolean) => Uint8Array;
  export type HevcDecoderConfigurationRecord = {
      configurationVersion: number;
      generalProfileSpace: number;
 diff --git a/dist/modules/src/codec-data.js b/dist/modules/src/codec-data.js
-index feaf038..ae29d17 100644
+index feaf0387fe27121bd74b47884ec08c86f7a1d024..230633205d9729ce771dc10ccb5bf596de809540 100644
 --- a/dist/modules/src/codec-data.js
 +++ b/dist/modules/src/codec-data.js
 @@ -6,7 +6,7 @@
@@ -65,12 +65,12 @@ index feaf038..ae29d17 100644
              bitstreamRestrictionFlagBitOffset,
              bitstreamRestrictionFlag,
          };
-@@ -743,6 +748,59 @@ export const iterateHevcNalUnits = (packetData, decoderConfig) => {
+@@ -743,6 +748,65 @@ export const iterateHevcNalUnits = (packetData, decoderConfig) => {
  export const extractNalUnitTypeForHevc = (byte) => {
      return (byte >> 1) & 0x3F;
  };
 +/** Copies complete encoder color metadata into AVC parameter sets that omit video signal information. */
-+export const addMissingAvcColorInfo = (description, colorSpace) => {
++export const addMissingAvcColorInfo = (description, colorSpace, correctRange = false) => {
 +    if (!colorSpaceIsComplete(colorSpace) || typeof colorSpace.fullRange !== 'boolean')
 +        return description;
 +    const primaries = COLOR_PRIMARIES_MAP[colorSpace.primaries];
@@ -92,12 +92,18 @@ index feaf038..ae29d17 100644
 +            return bytes; // Missing RBSP stop bit
 +        const signalOffset = videoSignalTypeFlagBitOffset ?? vuiParametersFlagBitOffset;
 +        oldBits.pos = signalOffset;
-+        if (oldBits.readBits(1) !== 0)
-+            return bytes; // Preserve an explicit video signal.
++        let oldSignalBits = 1; // video_signal_type_present_flag
++        if (oldBits.readBits(1) !== 0) {
++            if (!correctRange)
++                return bytes; // Preserve an explicit video signal.
++            oldBits.skipBits(4); // video_format, video_full_range_flag
++            const hasDescription = oldBits.readBits(1) !== 0;
++            oldSignalBits = 6 + (hasDescription ? 24 : 0);
++        }
 +        oldBits.pos = 0;
 +        const newBits = new Bitstream(new Uint8Array(emulationUnpreventedBytes.length + 8));
 +        newBits.copyBits(signalOffset, oldBits);
-+        oldBits.skipBits(1);
++        oldBits.skipBits(oldSignalBits);
 +        if (videoSignalTypeFlagBitOffset === null) {
 +            newBits.writeBits(1, 1); // vui_parameters_present_flag
 +            newBits.writeBits(2, 0); // aspect_ratio_info_present_flag, overscan_info_present_flag
@@ -125,8 +131,46 @@ index feaf038..ae29d17 100644
  /** Parses an HEVC SPS (Sequence Parameter Set) to extract video information. */
  export const parseHevcSps = (sps) => {
      try {
+diff --git a/dist/modules/src/conversion.d.ts b/dist/modules/src/conversion.d.ts
+index e1b1d386a3949d4b9833cc4ce3a47713447af786..ab15d2a25fdbda6cf135a1745ac258695e0145d2 100644
+--- a/dist/modules/src/conversion.d.ts
++++ b/dist/modules/src/conversion.d.ts
+@@ -190,6 +190,8 @@ export type ConversionVideoOptions = {
+      * encoding. This is best left on `'no-preference'`, the default.
+      */
+     hardwareAcceleration?: 'no-preference' | 'prefer-hardware' | 'prefer-software';
++    /** Corrects the color space an encoder reports, in both the container and the AVC parameter sets. */
++    correctColorSpace?: (reported: VideoColorSpaceInit) => VideoColorSpaceInit;
+     /** When `true`, video will always be re-encoded instead of directly copying over the encoded packets. */
+     forceTranscode?: boolean;
+     /**
+diff --git a/dist/modules/src/conversion.js b/dist/modules/src/conversion.js
+index 87ff3745b62d10b299e35ad28db7df1b54982720..072926d86cada97a65155d5f92ce3c384f912951 100644
+--- a/dist/modules/src/conversion.js
++++ b/dist/modules/src/conversion.js
+@@ -1142,6 +1142,7 @@ export class Conversion {
+                 sizeChangeBehavior: trackOptions.fit ?? 'passThrough',
+                 alpha,
+                 hardwareAcceleration: trackOptions.hardwareAcceleration,
++                correctColorSpace: trackOptions.correctColorSpace,
+                 transform: {},
+             };
+             assert(encodingConfig.transform);
+diff --git a/dist/modules/src/encode.d.ts b/dist/modules/src/encode.d.ts
+index a3cdbb4f6e5ad5d07d772ac5447de646a3f076a8..6f10c880708b60998d8fd26b848dadf8c620c414 100644
+--- a/dist/modules/src/encode.d.ts
++++ b/dist/modules/src/encode.d.ts
+@@ -56,6 +56,8 @@ export type VideoEncodingConfig = {
+      * WebCodecs API, is created.
+      */
+     onEncoderConfig?: (config: VideoEncoderConfig) => unknown;
++    /** Corrects the color space an encoder reports, in both the container and the AVC parameter sets. */
++    correctColorSpace?: (reported: VideoColorSpaceInit) => VideoColorSpaceInit;
+     /** Called right before a sample is passed to the encoder. */
+     onEncodedSample?: (sample: VideoSample) => unknown;
+ } & VideoEncodingAdditionalOptions;
 diff --git a/dist/modules/src/media-source.js b/dist/modules/src/media-source.js
-index 57cfe8f..b44a4c3 100644
+index 57cfe8fcc38d48731114ef1f5c6a5817c0842c7c..b27fdaad86a05a560e707be5bb9f3ef17f704acf 100644
 --- a/dist/modules/src/media-source.js
 +++ b/dist/modules/src/media-source.js
 @@ -67,7 +67,7 @@ import { EncodedPacket } from './packet.js';
@@ -138,19 +182,24 @@ index 57cfe8f..b44a4c3 100644
  import { Logging } from './logging.js';
  import { readEsDescriptor } from './isobmff/isobmff-reader.js';
  import { FileSlice } from './reader.js';
-@@ -845,6 +845,10 @@ class VideoEncoderWrapper {
+@@ -845,6 +845,15 @@ class VideoEncoderWrapper {
                      meta.decoderConfig.description = record;
                  }
              }
++            // Some encoders describe their own output wrongly. Let the caller correct it.
++            const correct = this.encodingConfig.correctColorSpace;
++            if (correct && meta.decoderConfig.colorSpace) {
++                meta.decoderConfig.colorSpace = correct(meta.decoderConfig.colorSpace);
++            }
 +            // Use the same color metadata in the AVC parameter sets and the container.
 +            if (this.encodingConfig.codec === 'avc' && meta.decoderConfig.description) {
-+                meta.decoderConfig.description = addMissingAvcColorInfo(toUint8Array(meta.decoderConfig.description), meta.decoderConfig.colorSpace);
++                meta.decoderConfig.description = addMissingAvcColorInfo(toUint8Array(meta.decoderConfig.description), meta.decoderConfig.colorSpace, !!correct);
 +            }
          }
          let microsecondTimestamp = colorChunk.timestamp;
          if (this.chunkTimestampsAreShiftedByDuration) {
 diff --git a/src/codec-data.ts b/src/codec-data.ts
-index fd9b10e..b0b516c 100644
+index fd9b10ef0ab1f719debfc886a7aaf9437ae6db69..05e9d6621a440eacb27749c03ea44b5b229b81c6 100644
 --- a/src/codec-data.ts
 +++ b/src/codec-data.ts
 @@ -26,6 +26,10 @@ import {
@@ -207,12 +256,16 @@ index fd9b10e..b0b516c 100644
  			bitstreamRestrictionFlagBitOffset,
  			bitstreamRestrictionFlag,
  		};
-@@ -916,6 +928,56 @@ export const addAvcBitstreamRestriction = (sps: AvcSpsInfo) => {
+@@ -916,6 +928,66 @@ export const addAvcBitstreamRestriction = (sps: AvcSpsInfo) => {
  	return addEmulationPreventionBytes(modifiedBytes.subarray(0, byteLength));
  };
  
 +/** Copies complete encoder color metadata into AVC parameter sets that omit video signal information. */
-+export const addMissingAvcColorInfo = (description: Uint8Array, colorSpace: VideoColorSpaceInit | undefined) => {
++export const addMissingAvcColorInfo = (
++	description: Uint8Array,
++	colorSpace: VideoColorSpaceInit | undefined,
++	correctRange = false,
++) => {
 +	if (!colorSpaceIsComplete(colorSpace) || typeof colorSpace.fullRange !== 'boolean') return description;
 +	const primaries = COLOR_PRIMARIES_MAP[colorSpace.primaries];
 +	const transfer = TRANSFER_CHARACTERISTICS_MAP[colorSpace.transfer];
@@ -230,12 +283,18 @@ index fd9b10e..b0b516c 100644
 +		if (oldBits.readBits(1) !== 1) return bytes; // Missing RBSP stop bit
 +		const signalOffset = videoSignalTypeFlagBitOffset ?? vuiParametersFlagBitOffset;
 +		oldBits.pos = signalOffset;
-+		if (oldBits.readBits(1) !== 0) return bytes; // Preserve an explicit video signal.
++		let oldSignalBits = 1; // video_signal_type_present_flag
++		if (oldBits.readBits(1) !== 0) {
++			if (!correctRange) return bytes; // Preserve an explicit video signal.
++			oldBits.skipBits(4); // video_format, video_full_range_flag
++			const hasDescription = oldBits.readBits(1) !== 0;
++			oldSignalBits = 6 + (hasDescription ? 24 : 0);
++		}
 +
 +		oldBits.pos = 0;
 +		const newBits = new Bitstream(new Uint8Array(emulationUnpreventedBytes.length + 8));
 +		newBits.copyBits(signalOffset, oldBits);
-+		oldBits.skipBits(1);
++		oldBits.skipBits(oldSignalBits);
 +
 +		if (videoSignalTypeFlagBitOffset === null) {
 +			newBits.writeBits(1, 1); // vui_parameters_present_flag
@@ -264,8 +323,42 @@ index fd9b10e..b0b516c 100644
  // Data specified in ISO 14496-15
  export type HevcDecoderConfigurationRecord = {
  	configurationVersion: number;
+diff --git a/src/conversion.ts b/src/conversion.ts
+index dbecc6ca55abb610e86fcbe5147aea6d6b4eb27a..e080fdd3331ec61e8f1df8228ca55f7aec71c18b 100644
+--- a/src/conversion.ts
++++ b/src/conversion.ts
+@@ -261,6 +261,8 @@ export type ConversionVideoOptions = {
+ 	 * encoding. This is best left on `'no-preference'`, the default.
+ 	 */
+ 	hardwareAcceleration?: 'no-preference' | 'prefer-hardware' | 'prefer-software';
++	/** Corrects the color space an encoder reports, in both the container and the AVC parameter sets. */
++	correctColorSpace?: (reported: VideoColorSpaceInit) => VideoColorSpaceInit;
+ 	/** When `true`, video will always be re-encoded instead of directly copying over the encoded packets. */
+ 	forceTranscode?: boolean;
+ 	/**
+@@ -1829,6 +1831,7 @@ export class Conversion {
+ 				sizeChangeBehavior: trackOptions.fit ?? 'passThrough',
+ 				alpha,
+ 				hardwareAcceleration: trackOptions.hardwareAcceleration,
++				correctColorSpace: trackOptions.correctColorSpace,
+ 				transform: {},
+ 			};
+ 			assert(encodingConfig.transform);
+diff --git a/src/encode.ts b/src/encode.ts
+index 5cc5708e91448e611eaa8b65b51e8510ba3a2355..a84e55b9589711e78eb154d97732d2870e8a9a19 100644
+--- a/src/encode.ts
++++ b/src/encode.ts
+@@ -76,6 +76,8 @@ export type VideoEncodingConfig = {
+ 	 * WebCodecs API, is created.
+ 	 */
+ 	onEncoderConfig?: (config: VideoEncoderConfig) => unknown;
++	/** Corrects the color space an encoder reports, in both the container and the AVC parameter sets. */
++	correctColorSpace?: (reported: VideoColorSpaceInit) => VideoColorSpaceInit;
+ 	/** Called right before a sample is passed to the encoder. */
+ 	onEncodedSample?: (sample: VideoSample) => unknown;
+ } & VideoEncodingAdditionalOptions;
 diff --git a/src/media-source.ts b/src/media-source.ts
-index 7130c9e..a63a128 100644
+index 7130c9e2194fe2661b44435a6030d84f7acf7e5a..44d4d6701f57b210304bfa79e41c76678c10cebd 100644
 --- a/src/media-source.ts
 +++ b/src/media-source.ts
 @@ -77,6 +77,7 @@ import {
@@ -276,16 +369,22 @@ index 7130c9e..a63a128 100644
  	deserializeAvcDecoderConfigurationRecord,
  	determineVideoPacketType,
  	extractAv1CodecInfoFromPacket,
-@@ -1004,6 +1005,14 @@ class VideoEncoderWrapper {
+@@ -1004,6 +1005,20 @@ class VideoEncoderWrapper {
  					meta.decoderConfig.description = record;
  				}
  			}
 +
++			// Some encoders describe their own output wrongly. Let the caller correct it.
++			const correct = this.encodingConfig.correctColorSpace;
++			if (correct && meta.decoderConfig.colorSpace) {
++				meta.decoderConfig.colorSpace = correct(meta.decoderConfig.colorSpace);
++			}
 +			// Use the same color metadata in the AVC parameter sets and the container.
 +			if (this.encodingConfig.codec === 'avc' && meta.decoderConfig.description) {
 +				meta.decoderConfig.description = addMissingAvcColorInfo(
 +					toUint8Array(meta.decoderConfig.description),
 +					meta.decoderConfig.colorSpace,
++					!!correct,
 +				);
 +			}
  		}

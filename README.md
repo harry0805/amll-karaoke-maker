@@ -17,7 +17,7 @@ Everything runs on your device. There is no video upload or video editor to inst
 
 ## Make your first video
 
-Use a recent Chromium-based browser, such as Chrome or Edge, or Firefox. Safari and other browsers that do not use Chromium or Firefox's Gecko engine are not supported. The app shows a warning in unsupported browsers because preview and video rendering may have issues. Export also depends on your browser's codec support.
+Use Safari 26 or later, a recent Chromium-based browser, such as Chrome or Edge, or Firefox. On iPhone and iPad, every browser needs iOS or iPadOS 26 or later. The app shows a warning in other browsers because preview and video rendering may have issues. Export also depends on your browser's codec support, and private windows may not be able to save renders.
 
 1. [Open the app](https://karaoke.hproject.xyz) and choose your video.
 2. In Lyrics, **Search lyrics** by song title or artist, then **Use TTML**, or **Upload lyrics** from your device. TTML tells when each line or word is being sung.

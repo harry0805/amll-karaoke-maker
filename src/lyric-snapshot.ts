@@ -53,9 +53,11 @@ export async function snapshotLyrics(
         bottomPx = Math.max(bottomPx, text.bottom);
       }
       const padding = parseFloat(getComputedStyle(line).fontSize) * 1.2;
-      const left = Math.max(-0.2, (leftPx - box.left - padding) / box.width);
+      // WebKit draws the filtered line shifted by the region's x or y when that is
+      // positive, so the region may only start at or before the line's own box.
+      const left = Math.min(0, Math.max(-0.2, (leftPx - box.left - padding) / box.width));
       const right = Math.min(1.2, (rightPx - box.left + padding) / box.width);
-      const top = Math.max(-0.5, (topPx - box.top - padding) / box.height);
+      const top = Math.min(0, Math.max(-0.5, (topPx - box.top - padding) / box.height));
       const bottom = Math.min(1.5, (bottomPx - box.top + padding) / box.height);
       if (right <= left || bottom <= top) continue;
       const key = String(outlineBounds.size);

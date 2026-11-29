@@ -67,3 +67,13 @@
 [hidden] {
   display: none !important;
 }
+
+/* iOS Safari zooms the page when a focused field has text under 16px, and stays
+   zoomed. Unlayered so it wins over the utility sizes; other browsers skip it. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type='text'], [type='number'], [type='search']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

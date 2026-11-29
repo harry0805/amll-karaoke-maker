@@ -179,6 +179,10 @@ try {
     userAgent:
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
   });
+  // Safari before 26 cannot save renders.
+  await safari.addInitScript(() => {
+    delete (FileSystemFileHandle.prototype as { createWritable?: unknown }).createWritable;
+  });
   const warning = await safari.newPage();
   await warning.goto(origin);
   await warning.locator('#browser-support-warning').waitFor({ state: 'visible' });

@@ -47,6 +47,7 @@
   <div class="flex min-h-6 items-center justify-between gap-3" bind:this={heading}>
     {#if editing}
       <input
+        type="text"
         class="preset-inline-name block w-full min-w-0 rounded border border-solid border-accent-border bg-field px-[5px] py-0 text-[14px] text-foreground outline-offset-[5px] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-solid"
         bind:this={field}
         bind:value={name}

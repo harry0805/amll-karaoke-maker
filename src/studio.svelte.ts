@@ -95,6 +95,7 @@ export class StudioState {
   private canvas?: HTMLCanvasElement;
   private objectURL = '';
   private remuxed = new WeakSet<File>();
+  private remux?: AbortController;
   private fontRequest = 0;
   private lyricGeneration = 0;
   private compatibility: Promise<void> = Promise.resolve();
@@ -147,6 +148,7 @@ export class StudioState {
     this.fontRequest++;
     this.lyricGeneration++;
     this.controller?.abort();
+    this.remux?.abort();
     this.video?.pause();
     this.lyrics?.dispose();
     if (this.objectURL) URL.revokeObjectURL(this.objectURL);
@@ -223,6 +225,7 @@ export class StudioState {
     this.session.compatibilityChecking = false;
     this.session.compatibilityAccepted = false;
     this.compatibility = Promise.resolve();
+    this.remux?.abort();
     if (this.video) {
       this.video.removeAttribute('src');
       this.video.load();
@@ -249,10 +252,18 @@ export class StudioState {
         this.session.compatibilityWarnings = warnings;
         this.session.compatibilityChecking = false;
       });
+    this.remux?.abort();
     if (this.objectURL) URL.revokeObjectURL(this.objectURL);
-    this.objectURL = URL.createObjectURL(file);
-    this.video.src = this.objectURL;
+    this.showVideo(file);
     this.session.errors.source = '';
+  }
+
+  private showVideo(file: Blob, firstFrame = 0) {
+    this.objectURL = URL.createObjectURL(file);
+    // iOS loads no picture until playback starts, leaving the preview black.
+    // A start time in the address makes it load the first frame.
+    const start = navigator.vendor === 'Apple Computer, Inc.' ? `#t=${firstFrame + 0.001}` : '';
+    this.video!.src = this.objectURL + start;
   }
 
   /**
@@ -263,12 +274,12 @@ export class StudioState {
     const file = this.session.videoFile;
     if (!file || !this.video || this.remuxed.has(file)) return false;
     this.remuxed.add(file);
-    const playable = await remuxForPlayback(file);
+    this.remux = new AbortController();
+    const playable = await remuxForPlayback(file, this.remux.signal);
     if (file !== this.session.videoFile || this.disposed) return true;
     if (!playable) return false;
     URL.revokeObjectURL(this.objectURL);
-    this.objectURL = URL.createObjectURL(playable);
-    this.video.src = this.objectURL;
+    this.showVideo(playable.video, playable.start);
     return true;
   }
 

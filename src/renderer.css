@@ -97,6 +97,39 @@ body.render #video {
   filter: var(--lyric-outline-filter, none);
 }
 
+/* Lyrics are part of the video, so the device showing them must not restyle
+   them. AMLL narrows its padding on small screens, and iOS enlarges small text
+   in layouts wider than the screen, such as the export stage. */
+.amll-lyric-player {
+  --lyric-line-padding-x: 1em !important;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+
+/* AMLL keeps small vocals at 10px or more. A preview is a scaled-down video,
+   so on a phone that made them larger than they export. */
+#stage .amll-lyric-player [class*='_lyricSubLine'] {
+  font-size: 0.5em;
+}
+
+#stage .amll-lyric-player [class*='_lyricBgLine'] {
+  font-size: calc(1em * var(--amll-lp-bg-line-scale, 0.7));
+}
+
+/* Safari only. A composited word would remove its line's outline; see
+   flat-motion.ts, which moves the words without compositing them. */
+.amll-lyric-player.karaoke-flat-motion [class*='_lyricLine'] span {
+  will-change: auto !important;
+}
+
+.amll-lyric-player .karaoke-stand-ins {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 /* Word masks need room for descenders and floating glyphs even in compact rows. */
 .amll-lyric-player [class*='_lyricMainLine'] span[style*='mask-image'] {
   padding-block: 1em;

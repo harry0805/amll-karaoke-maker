@@ -73,15 +73,32 @@ try {
   assert(atEnd.includes('Echo'), 'Background vocal must retain its own timing');
   await visibleAt(2300 + LYRIC_FADE_MS / 2);
   const halfway = await page.evaluate(
-    () => document.querySelector('[class*="_lyricMainLine"]')!.parentElement!.style.filter,
+    () => document.querySelector('[class*="_lyricMainLine"]')!.parentElement!.style.opacity,
   );
   assert(
-    halfway.includes(`opacity(${lyricFadeOpacity(0.5)})`),
+    halfway === String(lyricFadeOpacity(0.5)),
     `Half a fade in, the line should sit at ${lyricFadeOpacity(0.5)}, not ${halfway}`,
   );
   assert(
     !(await visibleAt(2550)).includes('Golden words'),
     'Main fade should finish independently of background vocals',
+  );
+  async function backgroundOpacityAt(time: number) {
+    await visibleAt(time);
+    return page.evaluate(() =>
+      Number(getComputedStyle(document.querySelector('[class*="_lyricBgLine"]')!).opacity),
+    );
+  }
+  const backgroundBefore = await backgroundOpacityAt(3499);
+  assert(backgroundBefore < 1, 'Background vocals should stay dimmer than main vocals');
+  assert(
+    (await backgroundOpacityAt(3500 + 1000 / 30)) <= backgroundBefore,
+    'A background vocal must not brighten when its fade starts',
+  );
+  const backgroundHalfway = await backgroundOpacityAt(3500 + LYRIC_FADE_MS / 2);
+  assert(
+    Math.abs(backgroundHalfway - backgroundBefore * lyricFadeOpacity(0.5)) < 0.001,
+    `Half a fade in, the background vocal should sit at ${backgroundBefore * lyricFadeOpacity(0.5)}, not ${backgroundHalfway}`,
   );
   assert(!(await visibleAt(3750)).includes('Echo'), 'Background vocal should finish its own fade');
   assert(

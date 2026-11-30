@@ -116,7 +116,7 @@ try {
             before,
             after: outgoing.getBoundingClientRect().top,
             scale: Number(outgoing.style.scale),
-            filter: outgoing.style.filter,
+            opacity: outgoing.style.opacity,
             incomingBefore,
             incomingAfter: incoming.getBoundingClientRect().top,
           };

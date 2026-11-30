@@ -81,6 +81,7 @@ export class Lyrics {
   private videoTime = 0;
   private lineEnds = new WeakMap<object, number>();
   private fadePositions = new WeakMap<object, number>();
+  private fadeBases = new WeakMap<HTMLElement, number>();
   private outlineId = `lyric-outline-${randomUUID()}`;
   private outlineFilter: SVGFilterElement;
   private outlineFlood: SVGFEFloodElement;
@@ -293,6 +294,7 @@ export class Lyrics {
     // at its own final sung word, falling back to line timing for empty lines.
     this.lineEnds = new WeakMap();
     this.fadePositions = new WeakMap();
+    this.fadeBases = new WeakMap();
     let index = 0;
     const sungEnd = (line: LyricLine) => {
       const words = line.words.filter((word) => word.word.trim());
@@ -379,8 +381,21 @@ export class Lyrics {
           element.style.transformOrigin = `top ${line.getLine().isDuet ? 'right' : 'left'}`;
           element.style.scale = String(1 - (1 - opacity) * 0.04);
         }
-        const baseFilter = element.style.filter.replace(/\s*opacity\([^)]*\)/g, '');
-        element.style.filter = `${baseFilter} opacity(${opacity})`;
+        // Not a filter: Safari's export snapshot draws an outlined child of a
+        // filter that fades as a solid box. Scale the line's own opacity, since
+        // AMLL dims background vocals with a stylesheet rule.
+        if (progress > 0) {
+          let base = this.fadeBases.get(element);
+          if (base === undefined) {
+            element.style.opacity = '';
+            base = Number(getComputedStyle(element).opacity);
+            this.fadeBases.set(element, base);
+          }
+          element.style.opacity = String(base * opacity);
+        } else {
+          element.style.opacity = '';
+          this.fadeBases.delete(element);
+        }
         element.style.visibility = progress < 1 ? 'visible' : 'hidden';
       }
     });

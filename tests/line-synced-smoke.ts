@@ -45,7 +45,7 @@ try {
         (main) => ({
           opacity: Number(getComputedStyle(main).opacity),
           color: getComputedStyle(main).color,
-          filter: main.parentElement!.style.filter,
+          fade: main.parentElement!.style.opacity,
           visibility: main.parentElement!.style.visibility,
           maskedWords: main.querySelectorAll('[style*="mask-image"]').length,
         }),
@@ -93,7 +93,7 @@ try {
 
   assert.deepEqual(opacities(await state(3500)), [1, 1, 0.2]);
   const fading = await state(3500 + LYRIC_FADE_MS / 2);
-  assert(fading[0]!.filter.includes(`opacity(${lyricFadeOpacity(0.5)})`));
+  assert.equal(fading[0]!.fade, String(lyricFadeOpacity(0.5)));
   assert.equal((await state(3500 + LYRIC_FADE_MS))[0]!.visibility, 'hidden');
   assert.deepEqual(opacities(await state(2500)), [1, 0.2, 0.2], 'Backward seek restores dimming');
 

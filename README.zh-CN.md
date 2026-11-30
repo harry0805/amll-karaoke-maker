@@ -2,7 +2,7 @@
 
 给你自己的 MV 加上 Apple Music 风格的歌词。选好视频，搜一下歌词，调好样式，就能下载带逐字歌词的 MP4。全部在浏览器里完成，视频不会上传。
 
-https://github.com/user-attachments/assets/c5586ff8-3da9-497f-8fe1-5d05fd68dc07
+![Karaoke Maker 演示](docs/showcase.webp)
 
 **[打开 Karaoke Maker](https://karaoke.hproject.xyz)** · [使用方法](#制作第一个视频) · [参与贡献（英文）](docs/CONTRIBUTING.md) · [English](README.md)
 

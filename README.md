@@ -2,7 +2,7 @@
 
 Add Apple Music-style lyrics to your own music videos. Pick a video, search for the song's lyrics, adjust the style, and download an MP4 with word-by-word lyrics. Everything runs in your browser, so your video is never uploaded.
 
-https://github.com/user-attachments/assets/c5586ff8-3da9-497f-8fe1-5d05fd68dc07
+![Karaoke Maker demo](docs/showcase.webp)
 
 **[Open Karaoke Maker](https://karaoke.hproject.xyz)** · [How to use it](#make-your-first-video) · [Contributing](docs/CONTRIBUTING.md) · [简体中文](README.zh-CN.md)
 

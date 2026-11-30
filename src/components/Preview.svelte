@@ -183,7 +183,7 @@
           {$t('preview.yourVideoInTimeWithEveryWord')}
         </h1>
         <p class="m-0 max-w-[340px] text-[14px] leading-[1.6] text-[#93939f]">
-          {$t('preview.chooseAMusicVideoAndTimedTTML')}
+          {$t('preview.chooseVideoAndLyrics')}
         </p>
       </div>
     </div>

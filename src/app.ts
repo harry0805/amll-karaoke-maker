@@ -5,4 +5,7 @@ import './analytics';
 import { localizePageMetadata } from './page-metadata';
 
 localizePageMetadata('app');
-mount(App, { target: document.getElementById('app')! });
+const target = document.getElementById('app')!;
+// Replace the static intro that index.html provides for readers without JavaScript.
+target.replaceChildren();
+mount(App, { target });

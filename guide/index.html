@@ -18,7 +18,15 @@
       content="Learn how to combine a video with timed TTML lyrics, customize animated lyrics, and export a karaoke MP4 using Karaoke Maker in your browser."
     />
     <meta property="og:url" content="https://karaoke.hproject.xyz/guide/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://karaoke.hproject.xyz/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Karaoke Maker: word-by-word animated lyrics over a video"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://karaoke.hproject.xyz/og-image.png" />
     <meta name="twitter:title" content="Convert TTML Lyrics to a Karaoke MP4 | Karaoke Maker" />
     <meta
       name="twitter:description"
@@ -52,19 +60,23 @@
         requires them to use Web-Kit(Safari) engine. Using unsupported browsers may cause errors,
         previews and rendering may be inaccurate or fail entirely.
       </p>
-      <h2 data-i18n="guide.lyricsHeading">1. Prepare your timed lyrics</h2>
-      <p data-i18n="guide.lyrics">
-        Create or edit your TTML file in
-        <a data-i18n-link href="https://tool.amll.dev/">AMLL TTML Tool</a>. Check that the lyrics
-        match your recording. Line timing controls when each line appears; word timing enables
-        word-by-word highlighting. Karaoke Maker reads the timing you supply and does not transcribe
-        audio or automatically align words.
-      </p>
-      <h2 data-i18n="guide.filesHeading">2. Choose your video and TTML file</h2>
+      <h2 data-i18n="guide.filesHeading">1. Choose your video</h2>
       <p data-i18n="guide.files">
-        <a data-i18n-link data-i18n="guide.openApp" href="/">Open Karaoke Maker</a> and choose both
-        files in Source. Files stay on your device. If the editor reports a compatibility issue,
+        <a data-i18n-link data-i18n="guide.openApp" href="/">Open Karaoke Maker</a> and choose your
+        video in Source. Files stay on your device. If the editor reports a compatibility issue,
         read the warning before continuing. Browser codec support affects which videos can render.
+      </p>
+      <h2 data-i18n="guide.lyricsHeading">2. Add timed lyrics</h2>
+      <p data-i18n="guide.lyricsSearch">
+        In Lyrics, choose Search lyrics, enter the song title or artist, then choose Use TTML on a
+        matching result. Search is powered by lrc.red, so your search text is sent there; your video
+        is not. Check that the lyrics match your recording.
+      </p>
+      <p data-i18n="guide.lyrics">
+        You can also choose Upload lyrics to use your own TTML file. Create or edit one in
+        <a data-i18n-link href="https://tool.amll.dev/">AMLL TTML Tool</a>. Line timing controls
+        when each line appears; word timing enables word-by-word highlighting. Karaoke Maker reads
+        the timing you supply and does not transcribe audio or automatically align words.
       </p>
       <h2 data-i18n="guide.timingHeading">3. Check the timing</h2>
       <p data-i18n="guide.timing">

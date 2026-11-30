@@ -4,46 +4,132 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f65b53" />
-    <title>Online Karaoke Video Maker with TTML Lyrics | Karaoke Maker</title>
+    <title>Apple Music-Style Karaoke Video Maker | Karaoke Maker</title>
     <meta
       name="description"
-      content="Create karaoke videos with animated TTML lyrics in your browser. Customize fonts, colors, and timing, then export MP4. Your files stay on your device."
+      content="Add word-by-word animated lyrics to your own video and export an MP4 in your browser. Search synced lyrics or import TTML. Your video stays on your device."
     />
     <link rel="canonical" href="https://karaoke.hproject.xyz/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Karaoke Maker" />
-    <meta
-      property="og:title"
-      content="Online Karaoke Video Maker with TTML Lyrics | Karaoke Maker"
-    />
+    <meta property="og:title" content="Apple Music-Style Karaoke Video Maker | Karaoke Maker" />
     <meta
       property="og:description"
-      content="Create karaoke videos with animated TTML lyrics in your browser. Customize fonts, colors, and timing, then export MP4. Your files stay on your device."
+      content="Add word-by-word animated lyrics to your own video and export an MP4 in your browser. Search synced lyrics or import TTML. Your video stays on your device."
     />
     <meta property="og:url" content="https://karaoke.hproject.xyz/" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://karaoke.hproject.xyz/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta
-      name="twitter:title"
-      content="Online Karaoke Video Maker with TTML Lyrics | Karaoke Maker"
+      property="og:image:alt"
+      content="Karaoke Maker: word-by-word animated lyrics over a video"
     />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Apple Music-Style Karaoke Video Maker | Karaoke Maker" />
     <meta
       name="twitter:description"
-      content="Create karaoke videos with animated TTML lyrics in your browser. Customize fonts, colors, and timing, then export MP4. Your files stay on your device."
+      content="Add word-by-word animated lyrics to your own video and export an MP4 in your browser. Search synced lyrics or import TTML. Your video stays on your device."
     />
+    <meta name="twitter:image" content="https://karaoke.hproject.xyz/og-image.png" />
     <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/karaoke-maker-rounded.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Karaoke Maker",
+        "url": "https://karaoke.hproject.xyz/",
+        "description": "Add Apple Music-style word-by-word animated lyrics to your own video and export an MP4 in your browser. Search synced lyrics or import TTML. Your video stays on your device.",
+        "image": "https://karaoke.hproject.xyz/og-image.png",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires a recent Chrome, Edge, or Firefox.",
+        "inLanguage": ["en", "zh"],
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "sameAs": ["https://github.com/harry0805/amll-karaoke-maker"]
+      }
+    </script>
+    <!-- The intro below is for readers and crawlers without JavaScript. The editor replaces it. -->
+    <script>
+      document.documentElement.classList.add('js');
+    </script>
+    <style>
+      .js #static-intro {
+        display: none;
+      }
+      html:not(.js) body {
+        height: auto;
+        overflow: auto;
+        background: #111114;
+      }
+      #static-intro {
+        box-sizing: border-box;
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 24px;
+        color: #ededf1;
+        background: #111114;
+        font:
+          16px/1.7 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+      #static-intro a {
+        color: #f98b81;
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
-    <noscript
-      ><p>
-        Enable JavaScript to use Karaoke Maker, or
-        <a href="/guide/">read the TTML to MP4 guide</a>.
-      </p>
-      <p lang="zh">
-        请启用 JavaScript 以使用 Karaoke Maker，或
-        <a href="/guide/">阅读 TTML 转 MP4 使用指南</a>。
-      </p></noscript
-    >
+    <div id="app">
+      <article id="static-intro">
+        <h1>Apple Music-style lyrics for your karaoke videos</h1>
+        <p>
+          Karaoke Maker adds smooth, word-by-word animated lyrics to your own music video and
+          exports an MP4, right in your browser. Lyrics are rendered with Apple Music-like Lyrics
+          (AMLL). Your video is never uploaded.
+        </p>
+        <h2>Features</h2>
+        <ul>
+          <li>Word-by-word highlighting from TTML timing, including duets and background vocals</li>
+          <li>Built-in lyric search powered by lrc.red, or upload your own TTML file</li>
+          <li>Custom fonts, colors, outlines, size, spacing, placement, and a background shade</li>
+          <li>Reusable style presets that you can export and share</li>
+          <li>MP4 rendering on your device in Chrome, Edge, or Firefox</li>
+        </ul>
+        <h2>How it works</h2>
+        <ol>
+          <li>Choose your video.</li>
+          <li>Search for synced lyrics or upload a TTML file.</li>
+          <li>Adjust the style while the preview plays.</li>
+          <li>Render the MP4 and download it.</li>
+        </ol>
+        <p>
+          Karaoke Maker uses the timing in your lyrics file. It does not remove vocals or time
+          lyrics automatically.
+        </p>
+        <p>
+          <a href="/guide/">Read the TTML to MP4 guide</a> ·
+          <a href="https://github.com/harry0805/amll-karaoke-maker">Source code on GitHub</a>
+          (AGPL-3.0)
+        </p>
+        <section lang="zh">
+          <h2>Karaoke Maker 简介</h2>
+          <p>
+            在浏览器中为你自己的音乐视频添加 Apple Music 风格的逐字动态歌词，并导出
+            MP4。可搜索同步歌词或上传 TTML 文件，歌词由 AMLL 渲染，视频不会上传。<a href="/guide/"
+              >阅读 TTML 转 MP4 使用指南</a
+            >。
+          </p>
+        </section>
+        <noscript>
+          <p>Enable JavaScript to use the editor.</p>
+          <p lang="zh">请启用 JavaScript 以使用编辑器。</p>
+        </noscript>
+      </article>
+    </div>
     <script type="module" src="/src/app.ts"></script>
   </body>
 </html>

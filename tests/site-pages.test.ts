@@ -34,3 +34,22 @@ test('unknown pages do not fall back to the studio', async () => {
   const response = await fetch(`${origin}/missing-guide/`);
   expect(response.status).toBe(404);
 });
+
+test('the home page includes static content for readers without JavaScript', async () => {
+  const html = await (await fetch(`${origin}/`)).text();
+  expect(html).toContain('id="static-intro"');
+  expect(html).toContain('/src/app.ts');
+});
+
+for (const path of ['/', '/guide/']) {
+  test(`provides a link preview image at ${path}`, async () => {
+    const html = await (await fetch(`${origin}${path}`)).text();
+    expect(html).toContain(
+      '<meta property="og:image" content="https://karaoke.hproject.xyz/og-image.png"',
+    );
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image"');
+    const image = await fetch(`${origin}/og-image.png`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get('content-type')).toContain('image/png');
+  });
+}

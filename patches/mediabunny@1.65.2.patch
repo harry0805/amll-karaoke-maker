@@ -132,7 +132,7 @@ index feaf0387fe27121bd74b47884ec08c86f7a1d024..230633205d9729ce771dc10ccb5bf596
  export const parseHevcSps = (sps) => {
      try {
 diff --git a/dist/modules/src/conversion.d.ts b/dist/modules/src/conversion.d.ts
-index e1b1d386a3949d4b9833cc4ce3a47713447af786..ab15d2a25fdbda6cf135a1745ac258695e0145d2 100644
+index e1b1d386a3949d4b9833cc4ce3a47713447af786..60c7eb083ccad185d0b5f048cca9cc5983a0796d 100644
 --- a/dist/modules/src/conversion.d.ts
 +++ b/dist/modules/src/conversion.d.ts
 @@ -190,6 +190,8 @@ export type ConversionVideoOptions = {
@@ -144,6 +144,25 @@ index e1b1d386a3949d4b9833cc4ce3a47713447af786..ab15d2a25fdbda6cf135a1745ac25869
      /** When `true`, video will always be re-encoded instead of directly copying over the encoded packets. */
      forceTranscode?: boolean;
      /**
+@@ -197,7 +199,8 @@ export type ConversionVideoOptions = {
+      * timestamp modifications. Will be called for each input video sample after transformations and frame rate
+      * corrections.
+      *
+-     * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, or
++     * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, an
++     * async iterable of them (each is encoded as soon as it is produced), or
+      * `null` for dropping the frame. When non-timestamped data is returned, the timestamp and duration from the source
+      * sample will be used. Rotation and flip metadata of the returned sample will be ignored.
+      *
+@@ -205,7 +208,7 @@ export type ConversionVideoOptions = {
+      * dimensions using the `processedWidth` and `processedHeight` fields, which enables the encoder to better know what
+      * to expect. If these fields aren't set, Mediabunny will assume you won't perform any resizing.
+      */
+-    process?: (sample: VideoSample) => MaybePromise<CanvasImageSource | VideoSample | VideoSampleResource | (CanvasImageSource | VideoSample | VideoSampleResource)[] | null>;
++    process?: (sample: VideoSample) => MaybePromise<CanvasImageSource | VideoSample | VideoSampleResource | (CanvasImageSource | VideoSample | VideoSampleResource)[] | AsyncIterable<CanvasImageSource | VideoSample | VideoSampleResource | null> | null>;
+     /**
+      * An optional hint specifying the width of video samples returned by the `process` function, for better
+      * encoder configuration.
 diff --git a/dist/modules/src/conversion.js b/dist/modules/src/conversion.js
 index 87ff3745b62d10b299e35ad28db7df1b54982720..072926d86cada97a65155d5f92ce3c384f912951 100644
 --- a/dist/modules/src/conversion.js
@@ -157,7 +176,7 @@ index 87ff3745b62d10b299e35ad28db7df1b54982720..072926d86cada97a65155d5f92ce3c38
              };
              assert(encodingConfig.transform);
 diff --git a/dist/modules/src/encode.d.ts b/dist/modules/src/encode.d.ts
-index a3cdbb4f6e5ad5d07d772ac5447de646a3f076a8..6f10c880708b60998d8fd26b848dadf8c620c414 100644
+index a3cdbb4f6e5ad5d07d772ac5447de646a3f076a8..519b3acc2b1a539739970fa251c99beafdae87c6 100644
 --- a/dist/modules/src/encode.d.ts
 +++ b/dist/modules/src/encode.d.ts
 @@ -56,6 +56,8 @@ export type VideoEncodingConfig = {
@@ -169,8 +188,23 @@ index a3cdbb4f6e5ad5d07d772ac5447de646a3f076a8..6f10c880708b60998d8fd26b848dadf8
      /** Called right before a sample is passed to the encoder. */
      onEncodedSample?: (sample: VideoSample) => unknown;
  } & VideoEncodingAdditionalOptions;
+@@ -115,11 +117,12 @@ export type VideoTransformOptions = {
+      * or timestamp modifications. Will be called for each video frame after transformations and frame rate
+      * corrections.
+      *
+-     * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, or
++     * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, an
++     * async iterable of them (each is encoded as soon as it is produced), or
+      * `null` for dropping the frame. When non-timestamped data is returned, the timestamp and duration from the input
+      * sample will be used.
+      */
+-    process?: (sample: VideoSample) => MaybePromise<CanvasImageSource | VideoSample | VideoSampleResource | (CanvasImageSource | VideoSample | VideoSampleResource)[] | null>;
++    process?: (sample: VideoSample) => MaybePromise<CanvasImageSource | VideoSample | VideoSampleResource | (CanvasImageSource | VideoSample | VideoSampleResource)[] | AsyncIterable<CanvasImageSource | VideoSample | VideoSampleResource | null> | null>;
+     /**
+      * Forces every video frame through the transformation step even if no transformation properties are defined.
+      * This can be used, for example, to bake rotation and flip into the encoded video frames.
 diff --git a/dist/modules/src/media-source.js b/dist/modules/src/media-source.js
-index 57cfe8fcc38d48731114ef1f5c6a5817c0842c7c..b27fdaad86a05a560e707be5bb9f3ef17f704acf 100644
+index 57cfe8fcc38d48731114ef1f5c6a5817c0842c7c..20a6f5bafa3438686c9fc0555b0555fae5fe5b6b 100644
 --- a/dist/modules/src/media-source.js
 +++ b/dist/modules/src/media-source.js
 @@ -67,7 +67,7 @@ import { EncodedPacket } from './packet.js';
@@ -182,7 +216,52 @@ index 57cfe8fcc38d48731114ef1f5c6a5817c0842c7c..b27fdaad86a05a560e707be5bb9f3ef1
  import { Logging } from './logging.js';
  import { readEsDescriptor } from './isobmff/isobmff-reader.js';
  import { FileSlice } from './reader.js';
-@@ -845,6 +845,15 @@ class VideoEncoderWrapper {
+@@ -369,17 +369,34 @@ class VideoEncoderWrapper {
+      * Runs the process function (if any) and encodes the resulting samples.
+      */
+     async processAndEncode(videoSample, encodeOptions) {
+-        const config = this.encodingConfig;
+-        let samplesToEncode;
+-        // Apply the user-defined process function, if any
+-        if (config.transform?.process) {
+-            let processed = config.transform.process(videoSample);
+-            if (isThenable(processed)) {
+-                processed = await processed;
+-            }
+-            if (processed === null) {
+-                return;
++        const process = this.encodingConfig.transform?.process;
++        if (!process) {
++            return this.encodeProcessed(videoSample, undefined, encodeOptions);
++        }
++        let processed = process(videoSample);
++        if (isThenable(processed)) {
++            processed = await processed;
++        }
++        if (processed === null) {
++            return;
++        }
++        if (typeof processed[Symbol.asyncIterator] === 'function') {
++            // Encode each sample as it is produced, so a long run is never held in memory at once
++            for await (const x of processed) {
++                if (x !== null) {
++                    await this.encodeProcessed(videoSample, x, encodeOptions);
++                }
+             }
++            return;
++        }
++        await this.encodeProcessed(videoSample, processed, encodeOptions);
++    }
++    /**
++     * Encodes the samples returned by the process function, or the sample itself when `processed` is undefined.
++     */
++    async encodeProcessed(videoSample, processed, encodeOptions) {
++        let samplesToEncode;
++        if (processed !== undefined) {
+             if (!Array.isArray(processed)) {
+                 processed = [processed];
+             }
+@@ -845,6 +862,15 @@ class VideoEncoderWrapper {
                      meta.decoderConfig.description = record;
                  }
              }
@@ -324,7 +403,7 @@ index fd9b10ef0ab1f719debfc886a7aaf9437ae6db69..05e9d6621a440eacb27749c03ea44b5b
  export type HevcDecoderConfigurationRecord = {
  	configurationVersion: number;
 diff --git a/src/conversion.ts b/src/conversion.ts
-index dbecc6ca55abb610e86fcbe5147aea6d6b4eb27a..e080fdd3331ec61e8f1df8228ca55f7aec71c18b 100644
+index dbecc6ca55abb610e86fcbe5147aea6d6b4eb27a..a9cdee4ca14a797e755f2bd900540615c9c128f0 100644
 --- a/src/conversion.ts
 +++ b/src/conversion.ts
 @@ -261,6 +261,8 @@ export type ConversionVideoOptions = {
@@ -336,7 +415,27 @@ index dbecc6ca55abb610e86fcbe5147aea6d6b4eb27a..e080fdd3331ec61e8f1df8228ca55f7a
  	/** When `true`, video will always be re-encoded instead of directly copying over the encoded packets. */
  	forceTranscode?: boolean;
  	/**
-@@ -1829,6 +1831,7 @@ export class Conversion {
+@@ -268,7 +270,8 @@ export type ConversionVideoOptions = {
+ 	 * timestamp modifications. Will be called for each input video sample after transformations and frame rate
+ 	 * corrections.
+ 	 *
+-	 * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, or
++	 * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, an
++	 * async iterable of them (each is encoded as soon as it is produced), or
+ 	 * `null` for dropping the frame. When non-timestamped data is returned, the timestamp and duration from the source
+ 	 * sample will be used. Rotation and flip metadata of the returned sample will be ignored.
+ 	 *
+@@ -278,7 +281,8 @@ export type ConversionVideoOptions = {
+ 	 */
+ 	process?: (sample: VideoSample) => MaybePromise<
+ 		CanvasImageSource | VideoSample | VideoSampleResource
+-		| (CanvasImageSource | VideoSample | VideoSampleResource)[] | null
++		| (CanvasImageSource | VideoSample | VideoSampleResource)[]
++		| AsyncIterable<CanvasImageSource | VideoSample | VideoSampleResource | null> | null
+ 	>;
+ 	/**
+ 	 * An optional hint specifying the width of video samples returned by the `process` function, for better
+@@ -1829,6 +1833,7 @@ export class Conversion {
  				sizeChangeBehavior: trackOptions.fit ?? 'passThrough',
  				alpha,
  				hardwareAcceleration: trackOptions.hardwareAcceleration,
@@ -345,7 +444,7 @@ index dbecc6ca55abb610e86fcbe5147aea6d6b4eb27a..e080fdd3331ec61e8f1df8228ca55f7a
  			};
  			assert(encodingConfig.transform);
 diff --git a/src/encode.ts b/src/encode.ts
-index 5cc5708e91448e611eaa8b65b51e8510ba3a2355..a84e55b9589711e78eb154d97732d2870e8a9a19 100644
+index 5cc5708e91448e611eaa8b65b51e8510ba3a2355..2d9a7c9913914c8ccb19379779769c0964de2f9f 100644
 --- a/src/encode.ts
 +++ b/src/encode.ts
 @@ -76,6 +76,8 @@ export type VideoEncodingConfig = {
@@ -357,11 +456,37 @@ index 5cc5708e91448e611eaa8b65b51e8510ba3a2355..a84e55b9589711e78eb154d97732d287
  	/** Called right before a sample is passed to the encoder. */
  	onEncodedSample?: (sample: VideoSample) => unknown;
  } & VideoEncodingAdditionalOptions;
+@@ -136,13 +138,15 @@ export type VideoTransformOptions = {
+ 	 * or timestamp modifications. Will be called for each video frame after transformations and frame rate
+ 	 * corrections.
+ 	 *
+-	 * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, or
++	 * Must return a {@link VideoSample}, a {@link VideoSampleResource} or a `CanvasImageSource`, an array of them, an
++	 * async iterable of them (each is encoded as soon as it is produced), or
+ 	 * `null` for dropping the frame. When non-timestamped data is returned, the timestamp and duration from the input
+ 	 * sample will be used.
+ 	 */
+ 	process?: (sample: VideoSample) => MaybePromise<
+ 		CanvasImageSource | VideoSample | VideoSampleResource
+-		| (CanvasImageSource | VideoSample | VideoSampleResource)[] | null
++		| (CanvasImageSource | VideoSample | VideoSampleResource)[]
++		| AsyncIterable<CanvasImageSource | VideoSample | VideoSampleResource | null> | null
+ 	>;
+ 	/**
+ 	 * Forces every video frame through the transformation step even if no transformation properties are defined.
 diff --git a/src/media-source.ts b/src/media-source.ts
-index 7130c9e2194fe2661b44435a6030d84f7acf7e5a..44d4d6701f57b210304bfa79e41c76678c10cebd 100644
+index 7130c9e2194fe2661b44435a6030d84f7acf7e5a..90a358e7bdd7f8191316e032b25d1734ebfdea67 100644
 --- a/src/media-source.ts
 +++ b/src/media-source.ts
-@@ -77,6 +77,7 @@ import {
+@@ -63,6 +63,7 @@ import {
+ 	toInterleavedAudioFormat,
+ 	VideoSample,
+ 	VideoSamplePixelFormat,
++	VideoSampleResource,
+ } from './sample';
+ import {
+ 	AudioEncodingConfig,
+@@ -77,6 +78,7 @@ import {
  } from './encode';
  import { AudioResampler } from './resample';
  import {
@@ -369,7 +494,75 @@ index 7130c9e2194fe2661b44435a6030d84f7acf7e5a..44d4d6701f57b210304bfa79e41c7667
  	deserializeAvcDecoderConfigurationRecord,
  	determineVideoPacketType,
  	extractAv1CodecInfoFromPacket,
-@@ -1004,6 +1005,20 @@ class VideoEncoderWrapper {
+@@ -90,6 +92,8 @@ import { Logging } from './logging';
+ import { readEsDescriptor } from './isobmff/isobmff-reader';
+ import { FileSlice } from './reader';
+ 
++type ProcessedVideoSample = CanvasImageSource | VideoSample | VideoSampleResource;
++
+ /**
+  * Base class for media sources. Media sources are used to add media samples to an output file.
+  * @group Media sources
+@@ -450,20 +454,48 @@ class VideoEncoderWrapper {
+ 		videoSample: VideoSample,
+ 		encodeOptions?: VideoEncoderEncodeOptions,
+ 	) {
+-		const config = this.encodingConfig;
+-		let samplesToEncode: VideoSample[];
++		const process = this.encodingConfig.transform?.process;
++		if (!process) {
++			return this.encodeProcessed(videoSample, undefined, encodeOptions);
++		}
+ 
+-		// Apply the user-defined process function, if any
+-		if (config.transform?.process) {
+-			let processed = config.transform.process(videoSample);
+-			if (isThenable(processed)) {
+-				processed = await processed;
+-			}
++		let processed = process(videoSample);
++		if (isThenable(processed)) {
++			processed = await processed;
++		}
+ 
+-			if (processed === null) {
+-				return;
++		if (processed === null) {
++			return;
++		}
++
++		if (typeof (processed as Partial<AsyncIterable<unknown>>)[Symbol.asyncIterator] === 'function') {
++			// Encode each sample as it is produced, so a long run is never held in memory at once
++			for await (const x of processed as AsyncIterable<ProcessedVideoSample | null>) {
++				if (x !== null) {
++					await this.encodeProcessed(videoSample, x, encodeOptions);
++				}
+ 			}
++			return;
++		}
+ 
++		await this.encodeProcessed(
++			videoSample,
++			processed as ProcessedVideoSample | ProcessedVideoSample[],
++			encodeOptions,
++		);
++	}
++
++	/**
++	 * Encodes the samples returned by the process function, or the sample itself when `processed` is undefined.
++	 */
++	private async encodeProcessed(
++		videoSample: VideoSample,
++		processed: ProcessedVideoSample | ProcessedVideoSample[] | undefined,
++		encodeOptions?: VideoEncoderEncodeOptions,
++	) {
++		let samplesToEncode: VideoSample[];
++
++		if (processed !== undefined) {
+ 			if (!Array.isArray(processed)) {
+ 				processed = [processed];
+ 			}
+@@ -1004,6 +1036,20 @@ class VideoEncoderWrapper {
  					meta.decoderConfig.description = record;
  				}
  			}

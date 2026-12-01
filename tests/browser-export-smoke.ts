@@ -243,7 +243,8 @@ try {
     source,
     '-an',
     '-vf',
-    "select='if(lt(t,1),1,not(mod(n,2)))'",
+    // Every frame, then a held picture (as screen recordings store), then every other frame.
+    "select='lt(t,1)+gte(t,1.6)*not(mod(n,2))'",
     '-fps_mode',
     'vfr',
     '-c:v',
@@ -285,9 +286,16 @@ try {
     ).frames.map((f: any) => Number(f.pts_time));
   const before = await timestamps(silent),
     after = await timestamps(silentTarget);
-  assert.equal(before.length, after.length);
-  before.forEach((t: number, i: number) =>
-    assert(Math.abs(t - after[i]) < 0.00001, 'Preserve variable frame timestamps'),
+  before.forEach((t: number) =>
+    assert(
+      after.some((u: number) => Math.abs(t - u) < 0.00001),
+      `Keep the source frame at ${t}s at its own time`,
+    ),
+  );
+  const longestGap = Math.max(...after.slice(1).map((t: number, i: number) => t - after[i]!));
+  assert(
+    longestGap < 1.5 / 24,
+    `Fill gaps in the source so lyrics keep moving, not ${longestGap}s without a frame`,
   );
   const silentInfo = JSON.parse(
     await command(['ffprobe', '-v', 'error', '-show_streams', '-of', 'json', silentTarget]),
@@ -295,7 +303,7 @@ try {
   assert.equal(silentInfo.streams.length, 1);
   assert.deepEqual(apiRequests, []);
   console.log(
-    'PASS: cancellation, subsequent export, silent input, original VFR frame timestamps, unchanged AAC packets',
+    'PASS: cancellation, subsequent export, silent input, original VFR frame timestamps with gaps filled, unchanged AAC packets',
   );
   const opus = join(dir, 'opus.webm');
   await command([

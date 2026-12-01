@@ -10,6 +10,7 @@ import {
   Input,
   Mp4OutputFormat,
   Output,
+  VideoSample,
 } from 'mediabunny';
 import { snapshotLyrics } from './lyric-snapshot';
 export { snapshotLyrics };
@@ -96,6 +97,10 @@ async function renderToFile(
     const mislabelsRange = await encoderMislabelsRange();
     const packSamples = preserveRec709 || mislabelsRange;
     const duration = await input.computeDuration();
+    // Screen recordings store a frame only when the picture changes, leaving
+    // gaps of a second or more. Lyrics keep moving at the source's usual rate.
+    const { bestGuessFrameRate } = await track.computeFrameRateMetrics();
+    const frameInterval = 1 / Math.min(60, Math.max(24, bestGuessFrameRate || 30));
     const audioTrack = await input.getPrimaryAudioTrack();
     const copyAudio = audioTrack && (await audioTrack.getCodec()) === 'aac';
     if (audioTrack && !copyAudio) {
@@ -145,6 +150,35 @@ async function renderToFile(
     let frames = 0;
     let renderStarted = 0;
     const renderFps = () => (frames * 1000) / Math.max(1, performance.now() - renderStarted);
+    const renderFrame = async (sample: VideoSample, timestamp: number, frameDuration: number) => {
+      signal.throwIfAborted();
+      // Bound audio lead to one second instead of queuing the whole song.
+      await copyAudioUntil(timestamp + 1);
+      await lyrics!.frame(timestamp * 1000, frames ? (timestamp - previous) * 1000 : 0);
+      const overlay = await snapshotLyrics(stage);
+      signal.throwIfAborted();
+      await drawVideoSample(sample, context, width, height, sourceColor.matrix);
+      context.drawImage(overlay, 0, 0);
+      previewContext.drawImage(canvas!, 0, 0);
+      previous = timestamp;
+      onProgress({
+        frames: ++frames,
+        time: timestamp,
+        duration,
+        finishing: false,
+        fps: renderFps(),
+      });
+      // Encoding the RGB canvas directly lets WebCodecs choose full-range sRGB.
+      // Give it actual limited-range samples when the source uses limited Rec.709.
+      if (!packSamples) return new VideoSample(canvas!, { timestamp, duration: frameDuration });
+      if (rec709Packer) {
+        const packed = rec709Packer.pack(canvas!, timestamp, frameDuration);
+        if (packed) return packed;
+        rec709Packer.dispose();
+        rec709Packer = null;
+      }
+      return packRec709Frame(context, timestamp, frameDuration);
+    };
     conversion = await Conversion.init({
       input,
       output,
@@ -165,37 +199,18 @@ async function renderToFile(
             })
           : undefined,
         // Omit frameRate to retain each original sample's timing, including VFR.
-        async process(sample) {
-          signal.throwIfAborted();
-          // Bound audio lead to one second instead of queuing the whole song.
-          await copyAudioUntil(sample.timestamp + 1);
-          await lyrics!.frame(
-            sample.timestamp * 1000,
-            frames ? (sample.timestamp - previous) * 1000 : 0,
-          );
-          const overlay = await snapshotLyrics(stage);
-          signal.throwIfAborted();
-          await drawVideoSample(sample, context, width, height, sourceColor.matrix);
-          context.drawImage(overlay, 0, 0);
-          previewContext.drawImage(canvas!, 0, 0);
-          previous = sample.timestamp;
-          onProgress({
-            frames: ++frames,
-            time: sample.timestamp,
-            duration,
-            finishing: false,
-            fps: renderFps(),
-          });
-          // Encoding the RGB canvas directly lets WebCodecs choose full-range sRGB.
-          // Give it actual limited-range samples when the source uses limited Rec.709.
-          if (!packSamples) return canvas!;
-          if (rec709Packer) {
-            const packed = rec709Packer.pack(canvas!, sample.timestamp, sample.duration);
-            if (packed) return packed;
-            rec709Packer.dispose();
-            rec709Packer = null;
-          }
-          return packRec709Frame(context, sample.timestamp, sample.duration);
+        // A longer gap gets evenly spaced frames that repeat the background.
+        async *process(sample) {
+          const count =
+            sample.duration >= frameInterval * 1.5
+              ? Math.round(sample.duration / frameInterval)
+              : 1;
+          for (let i = 0; i < count; i++)
+            yield await renderFrame(
+              sample,
+              sample.timestamp + (sample.duration * i) / count,
+              sample.duration / count,
+            );
         },
       },
       audio: { discard: true },

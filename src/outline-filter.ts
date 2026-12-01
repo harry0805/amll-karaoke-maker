@@ -45,7 +45,8 @@ export function setDilation(
     return radius > 0;
   }
   const sharp = Math.max(1, scale);
-  const pixels = Math.round(radius * sharp);
+  // A positive width should still draw at 1x when it rounds below one pixel.
+  const pixels = radius > 0 ? Math.max(1, Math.round(radius * sharp)) : 0;
   const whole = Math.floor(pixels / sharp);
   const rest = pixels - whole * sharp;
   morphology.setAttribute('radius', String(whole));
